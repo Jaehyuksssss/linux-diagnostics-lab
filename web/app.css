@@ -1,0 +1,48 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #0d1117;
+  color: #e6edf3;
+  --surface: #141b24;
+  --muted: #a3b3c5;
+  --line: #303c4c;
+  --accent: #7ee0bb;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1040px; margin: auto; padding: 44px 24px; }
+header, .output > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+h1 { font-size: clamp(24px, 4vw, 34px); margin: 0 0 24px; letter-spacing: -.045em; }
+h2 { font-size: .92rem; margin: 0; color: var(--muted); font-weight: 600; }
+#status { color: var(--accent); font-size: .88rem; margin-bottom: 24px; white-space: nowrap; }
+.command, .output, .metric { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.command, .output { padding: 16px; }
+.examples, form { display: flex; gap: 8px; flex-wrap: wrap; }
+form { margin-top: 12px; }
+button, input { border: 1px solid var(--line); border-radius: 6px; color: inherit; min-height: 40px; }
+button { background: #202b38; padding: 0 14px; cursor: pointer; font: inherit; }
+button:hover:enabled { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--accent); color: #0a2019; font-weight: 700; border-color: transparent; }
+input {
+  flex: 1 1 280px; min-width: 0; background: #0a0f16; padding: 10px 12px;
+  font: .92rem ui-monospace, Consolas, monospace;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#error { color: #ffada8; margin: 12px 0 0; font-size: .9rem; }
+.metrics { display: grid; grid-template-columns: 1fr 1fr .62fr; gap: 12px; margin: 16px 0; }
+.metric { padding: 14px; min-width: 0; }
+.metric p { font-size: clamp(20px, 3vw, 30px); font-variant-numeric: tabular-nums; margin: 8px 0; }
+.metric span, #folder, #result { color: var(--muted); font-size: .8rem; }
+canvas { display: block; width: 100%; height: 54px; }
+pre {
+  background: #0a0f16; border: 1px solid var(--line); border-radius: 6px;
+  height: 320px; overflow: auto; margin: 12px 0 0; padding: 12px;
+  font: .87rem/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+#folder { overflow-wrap: anywhere; margin-bottom: 0; }
+@media (max-width: 560px) {
+  main { padding: 24px 12px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric:last-child { grid-column: 1 / -1; }
+}

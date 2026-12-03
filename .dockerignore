@@ -1,0 +1,11 @@
+**
+!docker/
+!docker/Dockerfile
+!scripts/
+!scripts/**
+scripts/env.sh
+!web/
+!web/*.py
+!web/*.html
+!web/*.css
+!web/*.js

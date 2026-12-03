@@ -49,7 +49,7 @@ done
 
 : "${AGENT_BIN:?AGENT_BIN 미설정 - source scripts/env.sh}"
 CASE="${NAME%%-*}"
-CASE_DIR="$ROOT/docs/evidence/$CASE"
+CASE_DIR="${LAB_EVIDENCE_ROOT:-$ROOT/docs/evidence}/$CASE"
 mkdir -p "$CASE_DIR" || exit 1
 DIR="$(mktemp -d "$CASE_DIR/$NAME-$(date +%Y%m%d-%H%M%S)-XXXXXX")" || exit 1
 printf '이번 실행의 증거 폴더: %s\n' "$DIR"

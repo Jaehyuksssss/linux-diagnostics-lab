@@ -8,6 +8,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       procps htop psmisc iproute2 file unzip less vim-tiny python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+COPY scripts/ /opt/lab/scripts/
+COPY web/ /opt/lab/web/
+RUN chmod +x /opt/lab/scripts/*.sh /opt/lab/scripts/rehearsal/*.sh \
+      /opt/lab/scripts/rehearsal/mock-agent-leak-app
+
 # ubuntu:24.04 에는 uid 1000 'ubuntu' 계정이 이미 있다. 그대로 일반 사용자로 쓴다 (root 실행 금지 조건).
 USER ubuntu
 WORKDIR /work

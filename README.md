@@ -2,7 +2,26 @@
 
 메모리 사용량 증가, CPU 과점유, 데드락을 재현하는 Linux 실습용 저장소. 실행 중인 프로세스의 상태도 PID로 기록할 수 있다.
 
-## 실습
+## 웹 화면
+
+저장소 루트에서 컨테이너를 시작한 뒤 [localhost:8080](http://localhost:8080)을 연다.
+
+```sh
+docker compose -f docker/compose.yml up -d --build
+```
+
+예제 버튼을 누르거나 명령을 직접 입력한다.
+
+```text
+leak before MEMORY_LIMIT=64
+cpu before CPU_MAX_OCCUPY=20
+deadlock before MULTI_THREAD_ENABLE=true
+observe 1234 30 2
+```
+
+`observe`의 숫자는 컨테이너 안 PID, 표본 수, 수집 간격(초)이다. PID는 `docker compose -f docker/compose.yml exec lab ps -eo pid,comm`으로 확인한다. 로그와 측정값은 실행 중에도 화면에서 볼 수 있다. 실습 작업에는 2분 제한이 있고 중간에 **중단**할 수 있다.
+
+## 터미널 실습
 
 저장소 루트에서 컨테이너를 시작한다. Windows와 macOS에서는 Docker Desktop을 먼저 켠다.
 

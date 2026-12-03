@@ -11,7 +11,9 @@
 name: linux-diagnostics-lab
 services:
   lab:
-    build: .
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     image: linux-diagnostics-lab
     hostname: linux-diagnostics-lab
     working_dir: /work
@@ -21,6 +23,8 @@ services:
       AGENT_HOME: /home/ubuntu/agent-home
     ports:
       - "127.0.0.1:15034:15034"       # 호스트에서는 로컬 접속만 허용
+      - "127.0.0.1:8080:8080"         # 진단 UI
+    command: ["python3", "/opt/lab/web/server.py"]
     # 메모리 상한을 컨테이너에도 걸고 싶으면 (커널 OOM killer 와 MemoryGuard 비교 실험용, 선택):
     # mem_limit: 1g
     init: true                      # 죽은 실행의 좀비 프로세스를 회수

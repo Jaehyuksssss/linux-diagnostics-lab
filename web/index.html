@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linux 장애 진단</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Linux 장애 진단</h1>
+      <span id="status" role="status">연결 중</span>
+    </header>
+    <section class="command" aria-label="진단 명령">
+      <div class="examples" aria-label="예제 명령">
+        <button type="button" data-command="leak before MEMORY_LIMIT=64">메모리</button>
+        <button type="button" data-command="cpu before CPU_MAX_OCCUPY=20">CPU</button>
+        <button type="button" data-command="deadlock before MULTI_THREAD_ENABLE=true">데드락</button>
+        <button type="button" data-command="observe PID 30 2">PID 관찰</button>
+      </div>
+      <form id="command-form">
+        <input id="command" aria-label="명령어" value="cpu before CPU_MAX_OCCUPY=20"
+               maxlength="200" autocomplete="off" spellcheck="false" required>
+        <button class="primary" id="start" type="submit" disabled>실행</button>
+        <button id="stop" type="button" disabled>중단</button>
+      </form>
+      <p id="error" role="alert" hidden></p>
+    </section>
+    <div class="metrics" aria-label="최근 측정값">
+      <section class="metric cpu">
+        <h2>CPU</h2><p id="cpu">—</p>
+        <canvas id="cpu-chart" aria-label="CPU 사용률 추이" role="img"></canvas>
+      </section>
+      <section class="metric rss">
+        <h2>RSS</h2><p id="rss">—</p>
+        <canvas id="rss-chart" aria-label="메모리 사용량 추이" role="img"></canvas>
+      </section>
+      <section class="metric">
+        <h2>스레드</h2><p id="threads">—</p>
+        <span id="sample-count"></span>
+      </section>
+    </div>
+    <section class="output" aria-labelledby="output-title">
+      <div><h2 id="output-title">실행 로그</h2><span id="result"></span></div>
+      <pre id="log" tabindex="0">명령을 실행하면 여기에 로그가 표시됩니다.</pre>
+      <p id="folder" hidden></p>
+    </section>
+  </main>
+</body>
+</html>
