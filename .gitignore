@@ -1,0 +1,21 @@
+# 제공 바이너리와 압축 파일은 커밋하지 않는다 (bin/ 에 두고 실행만 한다)
+bin/*
+!bin/.gitkeep
+agent-app-leak*.zip
+
+# 실행 중 생성되는 런타임 디렉터리 (AGENT_HOME)
+agent-home/
+
+# 개인 환경 설정 (scripts/env.example.sh 를 복사한 것)
+scripts/env.sh
+
+# OS / 에디터
+.DS_Store
+*.swp
+.show-your-work/
+
+# 리허설(모의 프로세스) 산출물 - 리포트 증거 아님
+docs/evidence/rehearsal/
+
+# Local process diagnostics
+/diagnostics/

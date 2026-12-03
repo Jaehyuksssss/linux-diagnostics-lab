@@ -1,0 +1,2 @@
+*.sh text eol=lf
+scripts/rehearsal/mock-agent-leak-app text eol=lf

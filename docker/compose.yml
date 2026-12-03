@@ -1,0 +1,28 @@
+# 사용법 (저장소 루트에서):
+#   docker compose -f docker/compose.yml build
+#   docker compose -f docker/compose.yml run --rm lab          # 터미널 1 (앱 실행)
+#   docker compose -f docker/compose.yml exec lab bash         # 추가 터미널은 아래 주석 참고
+#
+# 터미널을 여러 개 열려면 run 대신 up -d 로 띄우고 exec 로 들어간다:
+#   docker compose -f docker/compose.yml up -d
+#   docker compose -f docker/compose.yml exec lab bash         # 터미널 1: 앱 실행
+#   docker compose -f docker/compose.yml exec lab bash         # 터미널 2: top / 증거 수집
+#   docker compose -f docker/compose.yml down
+name: linux-diagnostics-lab
+services:
+  lab:
+    build: .
+    image: linux-diagnostics-lab
+    hostname: linux-diagnostics-lab
+    working_dir: /work
+    volumes:
+      - ..:/work                      # 저장소 전체. 증거 파일이 docs/evidence 에 바로 남는다
+    environment:
+      AGENT_HOME: /home/ubuntu/agent-home
+    ports:
+      - "127.0.0.1:15034:15034"       # 호스트에서는 로컬 접속만 허용
+    # 메모리 상한을 컨테이너에도 걸고 싶으면 (커널 OOM killer 와 MemoryGuard 비교 실험용, 선택):
+    # mem_limit: 1g
+    init: true                      # 죽은 실행의 좀비 프로세스를 회수
+    tty: true
+    stdin_open: true

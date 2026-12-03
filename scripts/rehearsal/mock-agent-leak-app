@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""mock-agent-leak-app - 시연 리허설·도구 검증용 모의 프로세스 (stdlib only).
+
+제공 바이너리 agent-leak-app 을 흉내 낸 것이 아니다. 내부 동작은 알 수 없고(디컴파일 금지),
+이 파일은 "같은 종류의 장애 패턴"을 일부러 만들어 monitor.sh / run-scenario.sh /
+collect-deadlock-evidence.sh / top / ps 사용법을 연습하고 시연하기 위한 교보재다.
+여기서 나온 로그·수치는 리포트 증거로 쓰지 않는다(모든 줄에 [MOCK] 표시).
+
+환경변수 (실제 앱과 같은 이름·범위를 받아 같은 실험 설계를 연습한다)
+  MOCK_MODE            leak | cpu | deadlock      (필수)
+  MEMORY_LIMIT         50~512 MB   leak 모드 한도
+  CPU_MAX_OCCUPY       10~100 %    cpu 모드 한도
+  MULTI_THREAD_ENABLE  true/false  deadlock 모드에서 워커 2개(true) / 1개(false)
+  MOCK_LEAK_MB_PER_SEC 기본 4      leak 모드 누적 속도
+  MOCK_LOCK_ORDERED    true 면 두 워커가 같은 순서로 락을 잡는다(코드 레벨 수정 시연용)
+"""
+import os
+import signal
+import sys
+import threading
+import time
+
+MB = 1024 * 1024
+TRUE_VALUES = {"true", "1", "yes"}
+FALSE_VALUES = {"false", "0", "no"}
+CPU_SAMPLE_SEC = 1.0
+CPU_OVER_LIMIT_STREAK = 3
+DEADLOCK_ROUNDS_BEFORE_RACE = 3
+
+
+def log(level, component, message):
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S") + ".%03d" % (int(time.time() * 1000) % 1000)
+    print(f"[{stamp}] [MOCK] [{level}] [{component}] {message}", flush=True)
+
+
+def int_env(name, low, high):
+    raw = os.environ.get(name, "")
+    if not raw.isdigit() or not low <= int(raw) <= high:
+        log("FATAL", "Boot", f"{name} must be an integer in {low}~{high}: '{raw}'")
+        sys.exit(2)
+    return int(raw)
+
+
+def bool_env(name, default):
+    raw = os.environ.get(name, default).strip().lower()
+    if raw in TRUE_VALUES:
+        return True
+    if raw in FALSE_VALUES:
+        return False
+    log("FATAL", "Boot", f"{name} must be true/false/1/0/yes/no: '{raw}'")
+    sys.exit(2)
+
+
+def rss_mb():
+    with open("/proc/self/status", encoding="ascii") as status:
+        for line in status:
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) / 1024
+    return 0.0
+
+
+def run_leak():
+    limit = int_env("MEMORY_LIMIT", 50, 512)
+    rate = max(1, int(os.environ.get("MOCK_LEAK_MB_PER_SEC", "4")))
+    retained = []  # 해제하지 않는 참조 = 논리적 누수
+    log("INFO", "Leak", f"start limit={limit}MB rate={rate}MB/s pid={os.getpid()}")
+    while True:
+        retained.append(bytearray(os.urandom(16)) * (MB // 16))  # 실제로 페이지를 건드려 RSS 를 올린다
+        current = rss_mb()
+        if len(retained) % rate == 0:
+            log("INFO", "Leak", f"retained={len(retained)} chunks rss={current:.1f}MB")
+        if current >= limit:
+            log("CRITICAL", "Guard", f"rss {current:.1f}MB >= limit {limit}MB, killing self (SIGKILL)")
+            os.kill(os.getpid(), signal.SIGKILL)
+        time.sleep(1.0 / rate)
+
+
+def run_cpu():
+    limit = int_env("CPU_MAX_OCCUPY", 10, 100)
+    log("INFO", "Cpu", f"start busy loop limit={limit}% pid={os.getpid()}")
+    streak = 0
+    window_start, cpu_start = time.monotonic(), time.process_time()
+    while True:
+        sum(i * i for i in range(20000))  # CPU 바운드 작업
+        elapsed = time.monotonic() - window_start
+        if elapsed < CPU_SAMPLE_SEC:
+            continue
+        usage = (time.process_time() - cpu_start) / elapsed * 100
+        streak = streak + 1 if usage > limit else 0
+        log("INFO", "Cpu", f"usage={usage:.1f}% over_limit_streak={streak}/{CPU_OVER_LIMIT_STREAK}")
+        if streak >= CPU_OVER_LIMIT_STREAK:
+            log("CRITICAL", "Watch", f"usage above {limit}% for {streak}s, sending SIGTERM to self")
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(1)
+        window_start, cpu_start = time.monotonic(), time.process_time()
+
+
+def worker(name, first, second, barrier):
+    first_name, first_lock = first
+    second_name, second_lock = second
+    # 준비 라운드는 이름순(A→B)으로 잡아 의도한 지점 전에는 교착이 생기지 않게 한다.
+    (_, warm_1), (_, warm_2) = sorted((first, second), key=lambda pair: pair[0])
+    for round_no in range(1, DEADLOCK_ROUNDS_BEFORE_RACE + 1):
+        with warm_1:
+            with warm_2:
+                log("INFO", name, f"round {round_no} done with {first_name}+{second_name}")
+        time.sleep(0.2)
+    with first_lock:
+        log("INFO", name, f"holding {first_name}")
+        if barrier:
+            barrier.wait()  # 두 워커가 첫 락을 쥔 시점을 맞춰 경쟁을 결정적으로 재현한다
+        log("WARN", name, f"waiting for {second_name} (held by peer?)")
+        with second_lock:
+            log("INFO", name, f"acquired {second_name}, finished")
+
+
+def run_deadlock():
+    multi = bool_env("MULTI_THREAD_ENABLE", "true")
+    ordered = bool_env("MOCK_LOCK_ORDERED", "false")
+    lock_a = ("lock-A", threading.Lock())
+    lock_b = ("lock-B", threading.Lock())
+    log("INFO", "Main", f"start multi_thread={multi} lock_ordered={ordered} pid={os.getpid()}")
+    if not multi:
+        worker("worker-1", lock_a, lock_b, None)
+        log("INFO", "Main", "single worker finished, exiting normally")
+        return
+    barrier = None if ordered else threading.Barrier(2)
+    second_order = (lock_a, lock_b) if ordered else (lock_b, lock_a)
+    threads = [
+        threading.Thread(target=worker, name="worker-1", args=("worker-1", lock_a, lock_b, barrier)),
+        threading.Thread(target=worker, name="worker-2", args=("worker-2", *second_order, barrier)),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()  # 데드락이면 메인도 여기서 영원히 기다린다
+    log("INFO", "Main", "all workers finished, exiting normally")
+
+
+MODES = {"leak": run_leak, "cpu": run_cpu, "deadlock": run_deadlock}
+
+if __name__ == "__main__":
+    mode = os.environ.get("MOCK_MODE", "")
+    if mode not in MODES:
+        log("FATAL", "Boot", f"MOCK_MODE must be one of {sorted(MODES)}: '{mode}'")
+        sys.exit(2)
+    MODES[mode]()
